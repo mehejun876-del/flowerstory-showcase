@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FlowerStory · How I build it with AI</title>
+  <meta name="description" content="FlowerStory (花之国) by vitamin: a 2D story game, and a look at the AI handoff-document system, Codex-to-Grok Bot workflow, and placement formulas.">
+  <style>
+    :root {
+      --bg: #16120f;
+      --panel: #211c17;
+      --text: #f3eadc;
+      --muted: #b6a893;
+      --accent: #d9a85a;
+      --line: #3d342b;
+      --ink: #e8dccb;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text); }
+    body {
+      font-family: "Palatino Linotype", Palatino, "Iowan Old Style", "Songti SC", "Noto Serif SC", "Times New Roman", serif;
+      line-height: 1.55;
+      font-size: 18px;
+    }
+    .wrap { max-width: 1040px; margin: 0 auto; padding: 56px 28px 80px; }
+    .eyebrow {
+      font-family: "Hiragino Sans GB", "PingFang SC", "Noto Sans SC", "Segoe UI", sans-serif;
+      letter-spacing: 0.16em; text-transform: uppercase; font-size: 11px;
+      color: var(--accent); margin: 0 0 14px;
+    }
+    h1 { font-weight: 600; font-size: clamp(36px, 5.5vw, 58px); line-height: 1.05; margin: 0 0 8px; letter-spacing: -0.02em; }
+    h1 span { display: block; font-size: 0.5em; color: var(--muted); font-weight: 500; letter-spacing: 0.08em; margin-top: 8px; }
+    .lede { max-width: 40rem; font-size: 1.12rem; color: var(--muted); margin: 20px 0 0; }
+    h2 { font-size: 1.2rem; font-weight: 600; letter-spacing: 0.03em; margin: 56px 0 16px; color: var(--accent); }
+    h3 { font-size: 1.02rem; font-weight: 600; margin: 28px 0 10px; color: var(--text); }
+    p { margin: 0 0 1em; color: var(--ink); }
+    .prose, .section { max-width: 42rem; }
+    .wide { max-width: none; }
+    a { color: var(--accent); }
+    .shots { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin: 28px 0 8px; }
+    @media (max-width: 700px) { .shots { grid-template-columns: 1fr; } }
+    figure { margin: 0; background: var(--panel); border: 1px solid var(--line); }
+    figure img { display: block; width: 100%; height: auto; image-rendering: pixelated; image-rendering: crisp-edges; background: #000; }
+    figcaption {
+      font-family: "Hiragino Sans GB", "PingFang SC", "Noto Sans SC", "Segoe UI", sans-serif;
+      font-size: 13px; color: var(--muted); padding: 10px 14px 12px; border-top: 1px solid var(--line);
+    }
+    figcaption strong { color: var(--text); font-weight: 600; margin-right: 0.4em; }
+    .zh-inline { font-size: 16px; color: var(--muted); margin-top: 0.4em; }
+    blockquote.excerpt {
+      margin: 0 0 1.2em; padding: 14px 18px; background: var(--panel);
+      border-left: 3px solid var(--accent); color: var(--ink); font-size: 0.95rem;
+    }
+    blockquote.excerpt .src {
+      display: block; margin-top: 8px; font-family: "Hiragino Sans GB", "PingFang SC", "Noto Sans SC", "Segoe UI", sans-serif;
+      font-size: 12px; color: var(--muted); font-style: normal;
+    }
+    .formula {
+      margin: 0 0 1.1em; padding: 16px 18px; background: var(--panel); border: 1px solid var(--line);
+      font-family: "Iowan Old Style", Palatino, "Times New Roman", serif; overflow-x: auto;
+    }
+    .formula .eq { display: block; font-size: 1.15rem; letter-spacing: 0.01em; margin: 0.15em 0; }
+    .formula .note { display: block; margin-top: 8px; font-size: 0.88rem; color: var(--muted); font-family: "Hiragino Sans GB", "PingFang SC", "Noto Sans SC", "Segoe UI", sans-serif; }
+    .diagram {
+      margin: 12px 0 28px; padding: 16px 12px 8px; background: var(--panel); border: 1px solid var(--line);
+    }
+    .diagram svg { display: block; width: 100%; height: auto; }
+    .diagram .cap {
+      font-family: "Hiragino Sans GB", "PingFang SC", "Noto Sans SC", "Segoe UI", sans-serif;
+      font-size: 13px; color: var(--muted); padding: 8px 8px 6px;
+    }
+    .timeline { list-style: none; margin: 0; padding: 0; }
+    .timeline li { display: grid; grid-template-columns: 7.2rem 1fr; gap: 16px; padding: 12px 0; border-top: 1px solid var(--line); }
+    .timeline li:first-child { border-top: 0; }
+    .timeline time { color: var(--accent); font-family: "Hiragino Sans GB", "PingFang SC", "Noto Sans SC", "Segoe UI", sans-serif; font-size: 13px; letter-spacing: 0.04em; padding-top: 2px; }
+    .timeline p { margin: 0; font-size: 0.98rem; }
+    ul.plain { margin: 0 0 1em; padding-left: 1.15em; color: var(--ink); }
+    ul.plain li { margin: 0.35em 0; }
+    table.lanes { width: 100%; border-collapse: collapse; font-size: 0.92rem; margin: 0 0 1.2em; }
+    table.lanes th, table.lanes td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+    table.lanes th { color: var(--accent); font-weight: 600; font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; }
+    footer { margin-top: 64px; padding-top: 24px; border-top: 1px solid var(--line);
+      font-family: "Hiragino Sans GB", "PingFang SC", "Noto Sans SC", "Segoe UI", sans-serif; font-size: 14px; color: var(--muted); }
+    footer .links { margin: 0 0 10px; }
+    footer .links span { margin: 0 10px; color: var(--line); }
+    .modest { font-size: 0.92rem; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <p class="eyebrow">A game in progress · by vitamin</p>
+      <h1>FlowerStory<span>花之国 · How I build it with AI</span></h1>
+      <p class="lede">A 2D story game — and a record of the handoff-document system I built, with AI, so Codex and Grok Bot can work on it without inventing the layout or overstating what was tested.</p>
+    </header>
+
+    <section class="prose">
+      <h2>The game</h2>
+      <p>FlowerStory is a 2D game of story, exploration, conversation, and light puzzles. You look around each place, talk to people, find and use items, and sometimes tend to flowers. The journey is meant to move through a castle and garden, a sewer and a theatre, a rose beach and a mermaid beach, then a forest and a stage. It is still being made and tested; the two pictures below are real in-game captures from work in progress, not a finished release.</p>
+      <p class="zh-inline">《花之国》以剧情、探索、对话和轻量解谜为主，仍在制作中。下面只留两张实机图，后面才是这页的重点：交接文档、公式，以及我怎样用 AI 做这些事。</p>
+    </section>
+
+    <div class="shots">
+      <figure>
+        <img src="images/castle-hall.png" width="1920" height="1080" alt="A castle hall with stained-glass windows, red banners, a girl in blue, and three armored guards, one of them asleep.">
+        <figcaption><strong>Castle hall.</strong> Stained glass, banners, and a sleeping guard.</figcaption>
+      </figure>
+      <figure>
+        <img src="images/rose-beach.png" width="1920" height="1080" alt="A sunlit beach where two travelers meet a mouse painter beside a potted red rose.">
+        <figcaption><strong>Rose Beach.</strong> Meeting the painter by the sea.</figcaption>
+      </figure>
+    </div>
+
+    <section>
+      <h2>How I used AI to build the handoff documents</h2>
+      <div class="prose">
+        <p>The game is only half of the work. The other half is a set of private handoff documents that every coding agent has to read before it touches the project. Those documents were not a one-time human manual. I grew them in the repo, then used AI to rewrite, audit, and keep them aligned with the actual code — and I added a checker so a pretty write-up cannot stand in for a real test.</p>
+        <p>From the git history:</p>
+        <ul class="plain">
+          <li>The Unity project starts in the code repository on <strong>3 September 2026</strong>.</li>
+          <li>Through October, handoff pages lived inside that same repo. There is an early work-standard snapshot dated <strong>27 September 2026</strong>. In mid-to-late October there is a long run of handoff edits: agents were required to inventory source media, write a handoff when something actually changed, and stay on the <code>main</code> branch.</li>
+          <li>On <strong>29 October 2026</strong> I moved the handoff documents into a <strong>private</strong> companion repository, FlowerStory-Docs, and stripped them out of the code history. The same day, the project checker <code>quality_check.py</code> was taught to look at that docs repo — it checks the recorded code SHA, the five most recent handoff entries, and whether cited code paths still exist. I also added “lane” cards for parallel agents, and a short environment note for a shared cloud computer used by Grok Bot and Codex.</li>
+          <li>On <strong>5–7 November 2026</strong> the docs were rewritten leaner, with hard rules about reproduction-first debugging, writing scene values back after Play Mode, and <strong>verification layers that must not be confused</strong>. A v1.0 writing-decision page fixed when MASTER_HANDOFF may be updated, and when a separate verification record is required.</li>
+          <li>On <strong>10 November 2026</strong> the entry file became explicitly Codex-first: AGENTS.md is the first thing every agent reads, including six mandatory rules (pixel-accurate standing is the first). Because Codex CLI only sees AGENTS.md inside the code checkout, that file is linked from the code tree into the private docs repo — otherwise the model would never see the rules.</li>
+        </ul>
+        <p>So the documents themselves are part of the AI workflow: agents propose and tighten wording, a scoring rubric exists for auditing the two repositories, and a script refuses a “done” report that is missing evidence. After a real change, MASTER_HANDOFF and a verification record are updated; typo-only edits are not allowed to pretend to be a new milestone.</p>
+        <p class="zh-inline">交接文档是和游戏一起用 AI 写、改、审查的：2026-10-29 起放进独立的私有仓库，并用 quality_check.py 检查它是否还对得上代码。之后又把规则写进 AGENTS.md，让 Codex 一开工就能读到。</p>
+      </div>
+    </section>
+
+    <section>
+      <h2>From Codex to Grok Bot</h2>
+      <div class="prose">
+        <p>This was gradual, not a switch I flipped. The official entry file still names <strong>Codex as the daily coding lead</strong> (as of the last docs commit, 3 December 2026). What changed is that Grok Bot was brought under the same rules, given a shared machine, and used for parallel lanes and review — while Codex kept writing most of the game code against AGENTS.md and MASTER_HANDOFF.</p>
+      </div>
+
+      <div class="diagram" role="img" aria-label="Timeline from the Unity start, through a Codex-led handoff system, to mixed Codex and Grok Bot work.">
+        <svg viewBox="0 0 1000 220" xmlns="http://www.w3.org/2000/svg" font-family="Palatino, Iowan Old Style, Times New Roman, serif">
+          <rect width="1000" height="220" fill="#211c17"/>
+          <line x1="50" y1="88" x2="950" y2="88" stroke="#d9a85a" stroke-width="2"/>
+          <g fill="#d9a85a">
+            <circle cx="80" cy="88" r="6"/>
+            <circle cx="280" cy="88" r="6"/>
+            <circle cx="500" cy="88" r="6"/>
+            <circle cx="700" cy="88" r="6"/>
+            <circle cx="900" cy="88" r="6"/>
+          </g>
+          <g fill="#f3eadc" font-size="15" text-anchor="middle">
+            <text x="80" y="44">Sep 2026</text>
+            <text x="280" y="44">Sep–Oct</text>
+            <text x="500" y="44">29 Oct</text>
+            <text x="700" y="44">Nov</text>
+            <text x="900" y="44">Nov 30 – Dec</text>
+          </g>
+          <g fill="#b6a893" font-size="13" text-anchor="middle">
+            <text x="80" y="140">Unity project</text>
+            <text x="80" y="158">begins</text>
+            <text x="280" y="140">Handoff docs grow</text>
+            <text x="280" y="158">in the code repo</text>
+            <text x="280" y="176">Codex writes code</text>
+            <text x="500" y="140">Private docs repo,</text>
+            <text x="500" y="158">quality_check,</text>
+            <text x="500" y="176">lanes + cloud box</text>
+            <text x="700" y="140">Rules hardened</text>
+            <text x="700" y="158">for Codex</text>
+            <text x="700" y="176">(AGENTS, 6 then 16)</text>
+            <text x="900" y="140">Grok Bot named</text>
+            <text x="900" y="158">in AGENTS; review</text>
+            <text x="900" y="176">Codex still daily lead</text>
+          </g>
+        </svg>
+        <p class="cap">Dates are from the two git histories. The last point is coexistence, not a replacement.</p>
+      </div>
+
+      <ol class="timeline prose" style="max-width:none">
+        <li><time>2026-09</time><p>The game starts as a Unity project. Early work is a single tree of scenes and scripts.</p></li>
+        <li><time>Sep–Oct</time><p>I start writing handoff documents in that same repository so agents have a current picture of the project. Coding is done with OpenAI Codex, pointed at those pages. (The docs do not list a full model-by-model ladder from this period. A later review record names Codex CLI with gpt-6.2-astra, and an independent acceptance pass used GPT-6.2 Sol.)</p></li>
+        <li><time>2026-10-29</time><p>The documents move to a private repo. A shared Linux cloud computer is documented for <strong>both Grok Bot and Codex</strong>. Lane cards appear for parallel agents (platform, shared interaction, castle, theatre/sewer, beach), with a coordinator to dispatch work and a warning — already learned that day — not to let bots chatter in a group chat just to wake each other up.</p></li>
+        <li><time>2026-11</time><p>The rules get stricter and shorter. Codex is required to read AGENTS.md first. Gemini may join only when I ask, and only as reasoning help. AWS Quick is an occasional extra pair of hands, not a second lead.</p></li>
+        <li><time>2026-11-30</time><p>The sixteen startup hard rules are written to bind “Codex, Gemini, Grok Bot, and any other AI.” A source review that week was drafted with Codex, checked with Gemini, and <strong>finalized after Grok Bot verified the code line by line</strong>. That is the clearest snapshot of the mixed setup.</p></li>
+        <li><time>2026-12</time><p>Work continues on later chapters. Officially, Codex still leads day-to-day coding; Grok Bots work in lanes, help maintain the docs, and take part in reviews — all against the same handoff files.</p></li>
+      </ol>
+      <p class="zh-inline" style="max-width:42rem">这不是一次彻底换工具。文档到 12 月 3 日仍写「日常 Codex 主控」；Grok Bot 是在同一套规则下，到共享云电脑、分线开发和复核里来的。</p>
+    </section>
+
+    <section>
+      <h2>What Grok Bot actually did in this project</h2>
+      <div class="prose">
+        <p>I only list features that appear in the handoff documents themselves. If something is a Grok Bot product feature but is not recorded here, I do not claim it.</p>
+        <ul class="plain">
+          <li><strong>One shared cloud computer.</strong> All bots on that Linux machine share the same files, tools, and project checkout, so lane work happens on one copy of the game rather than a pile of divergent clones. Codex can use the same machine.</li>
+          <li><strong>Specialized bots in parallel lanes.</strong> L1 platform, L2 shared interaction and presentation, L3 the first half of the castle, L4 theatre and sewer, L5 the beach — plus later chapter-focused work. A coordinator dispatches tasks and is the one allowed to edit the shared handoff pages. Bots may not silently edit another lane’s files.</li>
+          <li><strong>Group chat between agents.</strong> The environment note records that lane bots were messaging and waking each other in a group. The standing rule after that is: the lead assigns work; idle bots should not be woken; lanes should not “confirm” with each other for no reason.</li>
+          <li><strong>Rules that outlive a single chat.</strong> The durable source of rules is the handoff documents (pixel-accurate standing, no silent fallbacks or wrapper-on-wrapper code, verification layers that must not be overstated). Every agent, including Grok Bot, is told that breaking any hard rule means the task is not done, even if the game “runs.”</li>
+          <li><strong>Work split across machines, recorded separately.</strong> The same project is checked on Windows, macOS, and Linux. A pass on one machine is not allowed to stand in for a pass on another. I am not claiming a remote-desktop feature beyond what those docs describe: each computer runs its own checkout and its own Unity or checker, and the evidence is written down per machine.</li>
+        </ul>
+        <p class="modest">I do not have a repository record of scheduled background jobs, or of a model-version timeline earlier than the November 2026 review notes above.</p>
+        <p class="zh-inline">文档里能核到的 Grok Bot 用法是：共享云电脑、按车道并行、用群沟通但要克制、和 Codex 读同一套交接规则，并在 Windows / macOS / Linux 上分别记验收。没有写进仓库的能力，这里不写。</p>
+      </div>
+    </section>
+
+    <section>
+      <h2>Formulas the documents make agents follow</h2>
+      <div class="prose">
+        <p>When I give a reference screenshot for where a character or object should stand, agents are forbidden to “about” the position. They have to measure pixels on that picture and convert them into scene coordinates. This is hard rule 1.</p>
+      </div>
+
+      <div class="formula">
+        <span class="eq">x = (p<sub>x</sub> − W / 2) / PPU</span>
+        <span class="eq">y = (H / 2 − p<sub>y</sub>) / PPU</span>
+        <span class="note">W and H are the backdrop width and height in pixels; PPU is pixels per unit. This form assumes the backdrop is centered at the origin with scale 1; otherwise multiply by the authored scale and add its translation. Source: rules.md, rule 1.</span>
+      </div>
+      <div class="formula">
+        <span class="eq">X<sub>w</sub> = x<sub>min</sub> + (p<sub>x</sub> / W) × width</span>
+        <span class="eq">Y<sub>w</sub> = y<sub>max</sub> − (p<sub>y</sub> / H) × height</span>
+        <span class="note">The same conversion as used by the shared helper BackdropPixelToWorld, from the sprite’s world bounds. Agents must use that helper, not a private copy of the math. Source: visual-interaction-acceptance.md.</span>
+      </div>
+
+      <div class="diagram" role="img" aria-label="Diagram: a reference screenshot is measured in pixels, then converted to world coordinates and written into the scene.">
+        <svg viewBox="0 0 1000 230" xmlns="http://www.w3.org/2000/svg">
+          <rect width="1000" height="230" fill="#211c17"/>
+          <g font-family="Palatino, Iowan Old Style, Times New Roman, serif" font-size="15" fill="#f3eadc" text-anchor="middle">
+            <rect x="30" y="40" width="200" height="110" fill="none" stroke="#d9a85a" stroke-width="1.5"/>
+            <text x="130" y="95" fill="#d9a85a">Reference shot</text>
+            <text x="130" y="116" fill="#b6a893" font-size="13">sprite, pivot, flip</text>
+            <text x="280" y="100" fill="#d9a85a" font-size="22">→</text>
+            <rect x="320" y="40" width="200" height="110" fill="none" stroke="#d9a85a" stroke-width="1.5"/>
+            <text x="420" y="88">(pₓ, pᵧ)</text>
+            <text x="420" y="110" fill="#b6a893" font-size="13">bbox → pivot pixel</text>
+            <text x="570" y="100" fill="#d9a85a" font-size="22">→</text>
+            <rect x="610" y="40" width="200" height="110" fill="none" stroke="#d9a85a" stroke-width="1.5"/>
+            <text x="710" y="88">(x, y)</text>
+            <text x="710" y="110" fill="#b6a893" font-size="13">world, via PPU</text>
+            <text x="860" y="100" fill="#d9a85a" font-size="22">→</text>
+            <text x="930" y="88">Scene</text>
+            <text x="930" y="110" fill="#b6a893" font-size="13">authored value</text>
+            <text x="500" y="200" fill="#b6a893" font-size="13">No estimates. Each number in the verification record cites which image and which pixel.</text>
+          </g>
+        </svg>
+        <p class="cap">Pixel-to-world standing. Example cited in the rule: a 192×112 backdrop at 16 PPU.</p>
+      </div>
+
+      <div class="prose">
+        <p>Feet and the camera have their own written relations. The visible foot, the transform root, and the collider are not treated as the same point. The horizon line in the art is not automatically the walkable ground.</p>
+      </div>
+      <div class="formula">
+        <span class="eq">F = FootY − RootY</span>
+        <span class="eq">RootY = GroundY − F</span>
+        <span class="note">Place the root so the visible foot sits on the confirmed ground. Source: visual-interaction-acceptance.md.</span>
+      </div>
+      <div class="formula">
+        <span class="eq">p = (Y<sub>top</sub> − G) / H<sub>world</sub></span>
+        <span class="eq">G(x) = max { top Y of ground colliders that cover x on this level }</span>
+        <span class="note">p is the authored horizon ratio from the top of the backdrop (one documented room uses 98/112). Gaps and separate floors are kept; they are not filled in. Horizon line ≠ walkable ground. Source: room-camera.md.</span>
+      </div>
+      <div class="formula">
+        <span class="eq">S = min(S<sub>max</sub>, e · H, e · min(W, W<sub>max</sub>) / max(a, a<sub>min</sub>))</span>
+        <span class="eq">C<sub>Y</sub> = clamp( G + (C<sub>ref</sub> − G) · S / S<sub>ref</sub>,</span>
+        <span class="eq" style="padding-left: 3.2em">bottom + S, top − S )</span>
+        <span class="note">Shared framing: orthographic half-height S, then the vertical camera center on a flat floor. Source: room-camera.md, “共享取景公式”.</span>
+      </div>
+
+      <div class="prose">
+        <p>Interaction hints and speech triangles are laid out by the author in the scene. Runtime code may show, hide, or animate them, and may ride along if a parent character moves, but it may not overwrite the hint’s own authored position or scale. Play Mode tweaks are not a save; anything that should stay has to be written back with Play off and checked after a reopen.</p>
+      </div>
+
+      <div class="diagram" role="img" aria-label="Diagram of a character on a ground line with an authored hint or bubble offset above the head, not overwritten at runtime.">
+        <svg viewBox="0 0 1000 280" xmlns="http://www.w3.org/2000/svg">
+          <rect width="1000" height="280" fill="#211c17"/>
+          <!-- ground -->
+          <line x1="80" y1="200" x2="620" y2="200" stroke="#d9a85a" stroke-width="2"/>
+          <text x="80" y="222" fill="#b6a893" font-size="13" font-family="Palatino, serif">walkable ground G</text>
+          <!-- character block -->
+          <rect x="280" y="92" width="70" height="108" fill="none" stroke="#f3eadc" stroke-width="1.5"/>
+          <circle cx="315" cy="70" r="22" fill="none" stroke="#f3eadc" stroke-width="1.5"/>
+          <line x1="315" y1="200" x2="315" y2="214" stroke="#d9a85a" stroke-width="1"/>
+          <text x="328" y="216" fill="#d9a85a" font-size="13" font-family="Palatino, serif">foot</text>
+          <text x="250" y="150" fill="#b6a893" font-size="13" font-family="Palatino, serif">root</text>
+          <!-- hint -->
+          <rect x="360" y="28" width="90" height="36" rx="6" fill="none" stroke="#d9a85a" stroke-width="1.5"/>
+          <polygon points="390,64 410,64 400,78" fill="none" stroke="#d9a85a" stroke-width="1.5"/>
+          <text x="405" y="52" fill="#d9a85a" font-size="14" text-anchor="middle" font-family="Palatino, serif">hint</text>
+          <text x="470" y="48" fill="#b6a893" font-size="13" font-family="Palatino, serif">author offset, saved in the scene</text>
+          <!-- notes -->
+          <text x="680" y="80" fill="#f3eadc" font-size="15" font-family="Palatino, serif">Runtime may:</text>
+          <text x="680" y="104" fill="#b6a893" font-size="14" font-family="Palatino, serif">show / hide / animate</text>
+          <text x="680" y="126" fill="#b6a893" font-size="14" font-family="Palatino, serif">follow a parent character</text>
+          <text x="680" y="168" fill="#f3eadc" font-size="15" font-family="Palatino, serif">Runtime may not:</text>
+          <text x="680" y="192" fill="#b6a893" font-size="14" font-family="Palatino, serif">overwrite the hint’s own</text>
+          <text x="680" y="214" fill="#b6a893" font-size="14" font-family="Palatino, serif">authored transform</text>
+        </svg>
+        <p class="cap">Hint and bubble placement. Positions come from the reference picture or the Inspector, not from a default “raise everything” rule.</p>
+      </div>
+      <p class="zh-inline" style="max-width:42rem">站位按参考图逐像素换算，不估算；脚底和根坐标要分开；提示箭头的位置由作者写在场景里，运行时不得擅自改掉。文档里没有单独写成公式的「人物大小统一方程」，所以这里不编一条。</p>
+    </section>
+
+    <section>
+      <h2>The handoff documents, in short</h2>
+      <div class="prose">
+        <p><strong>AGENTS.md</strong> is the door. Every agent reads the hard rules there first. <strong>MASTER_HANDOFF</strong> is the short current-state index (what is true now, what is still open, the last five real changes). Chapter and module cards hold the standing interfaces. <strong>verification/</strong> records keep the evidence for one change — who ran what, on which kind of machine, and what was not tested. When several agents work at once, they use lane cards instead of reading every other lane’s pages.</p>
+      </div>
+      <table class="lanes">
+        <thead><tr><th>Lane</th><th>Focus</th></tr></thead>
+        <tbody>
+          <tr><td>L1</td><td>Platform, session, chapter jump, shared world</td></tr>
+          <tr><td>L2</td><td>Shared interaction, dialogue, presentation, camera</td></tr>
+          <tr><td>L3</td><td>Castle, early rooms</td></tr>
+          <tr><td>L4</td><td>Theatre and sewer</td></tr>
+          <tr><td>L5</td><td>Beaches and related flower work</td></tr>
+        </tbody>
+      </table>
+
+      <div class="diagram" role="img" aria-label="Workflow: author materials and reference shots feed handoff documents, which constrain Codex and lane bots, which must pass layered verification before the handoff is updated.">
+        <svg viewBox="0 0 1000 210" xmlns="http://www.w3.org/2000/svg">
+          <rect width="1000" height="210" fill="#211c17"/>
+          <g font-family="Palatino, Iowan Old Style, Times New Roman, serif" font-size="14" fill="#f3eadc" text-anchor="middle">
+            <rect x="20" y="60" width="160" height="70" fill="none" stroke="#d9a85a" stroke-width="1.5"/>
+            <text x="100" y="90">Author</text>
+            <text x="100" y="110" fill="#b6a893" font-size="12">shots, video, intent</text>
+            <text x="200" y="100" fill="#d9a85a" font-size="20">→</text>
+            <rect x="230" y="60" width="170" height="70" fill="none" stroke="#d9a85a" stroke-width="1.5"/>
+            <text x="315" y="90">Handoff docs</text>
+            <text x="315" y="110" fill="#b6a893" font-size="12">AGENTS · MASTER</text>
+            <text x="420" y="100" fill="#d9a85a" font-size="20">→</text>
+            <rect x="450" y="60" width="180" height="70" fill="none" stroke="#d9a85a" stroke-width="1.5"/>
+            <text x="540" y="90">Codex / lanes</text>
+            <text x="540" y="110" fill="#b6a893" font-size="12">Grok Bot, same rules</text>
+            <text x="650" y="100" fill="#d9a85a" font-size="20">→</text>
+            <rect x="680" y="60" width="140" height="70" fill="none" stroke="#d9a85a" stroke-width="1.5"/>
+            <text x="750" y="90">Verify</text>
+            <text x="750" y="110" fill="#b6a893" font-size="12">layered, no bluff</text>
+            <text x="840" y="100" fill="#d9a85a" font-size="20">→</text>
+            <rect x="870" y="60" width="110" height="70" fill="none" stroke="#d9a85a" stroke-width="1.5"/>
+            <text x="925" y="90">Update</text>
+            <text x="925" y="110" fill="#b6a893" font-size="12">MASTER + record</text>
+            <text x="500" y="175" fill="#b6a893" font-size="13">quality_check refuses a report that skips the evidence the change required.</text>
+          </g>
+        </svg>
+        <p class="cap">The loop the documents describe. Pure typo edits do not get to add a “milestone” line.</p>
+      </div>
+
+      <div class="prose">
+        <p>Verification is written as a ladder. A static check is not a compile, a compile is not Play Mode, and a controlled Play pass is not a player sitting down and finishing a route. Anything not run is marked untested.</p>
+      </div>
+      <blockquote class="excerpt">
+        验证分层如实写：静态门禁、编译、断言、受控 Play、F1 对照、真实入口、用户实玩，逐级写清，没做的写“未验”。禁止拿编译通过冒充 Play 通过，也禁止拿 Play 通过冒充实玩通过。
+        <span class="src">AGENTS.md — hard rule on verification layers. English: write each layer honestly; never present a compile as Play, or Play as a real playthrough.</span>
+      </blockquote>
+      <blockquote class="excerpt">
+        站位按参考图逐像素换算，不估算……再按背景的 PPU 换算成世界坐标……改的是场景或 Prefab 里的数值，不是猜一个近似值。每个数值在 verification 记录写依据（哪张图、哪个像素）。
+        <span class="src">rules.md — rule 1 (abridged). English: convert standing positions pixel by pixel from the reference; record the source image and pixel for every number.</span>
+      </blockquote>
+      <blockquote class="excerpt">
+        运行时代码不得覆盖提示自身的作者 Transform，跟随 NPC 的父层运动除外。停止 Play 后应在编辑态调整并保存，Play 期间的临时 Transform 改动不作为持久修改。
+        <span class="src">interaction.md / assembly notes. English: runtime must not overwrite an authored hint transform; Play-mode nudges are not a save.</span>
+      </blockquote>
+      <p class="zh-inline">AGENTS.md 是所有 AI 的入口，MASTER_HANDOFF 只记当前状态和最近五次真正的变更。分线时走 L1–L5。验收必须分层写清，没跑过的就写未验。</p>
+    </section>
+
+    <section>
+      <h2>简介（中文）</h2>
+      <div class="prose">
+        <p>《花之国》是我一个人用 Unity 做的 2D 剧情游戏。为了让 AI 写代码时不靠猜，我把规则写进一套私有交接文档，并且用 AI 一起维护这套文档：2026 年 10 月 29 日把它拆到独立仓库，用 quality_check.py 检查文档是否还对得上代码；11 月把规则收成 AGENTS.md 里的硬性条款，要求 Codex 一开工就读。</p>
+        <p>工具上是逐步增加，不是换班：日常写代码仍以 Codex 为主；Grok Bot 从 10 月底起在共享云电脑上按车道并行，并在 11 月 30 日被写进同一套硬规则，也参与过对照源码的复核。站位按参考图逐像素换算，提示位置以作者在场景里的设置为准，验收不许用编译结果冒充实玩。</p>
+      </div>
+    </section>
+
+    
+    <section>
+      <h2>Other open-source projects</h2>
+      <div class="prose">
+        <p><a href="https://github.com/mehejun876-del/clamshell-assistant">合盖助手 (Clamshell Assistant)</a> is a macOS menu-bar app that turns clamshell running mode on or off in one click, so the Mac can keep working with the lid closed. When the mode switches, the menu-bar icon plays a MacBook Pro ↔ Mac Studio transition animation.</p>
+        <p class="zh-inline">合盖助手是一个 macOS 菜单栏小工具，一键开关合盖运行模式；切换时图标会播放 MacBook Pro ↔ Mac Studio 的过渡动画。</p>
+      </div>
+    </section>
+
+    <footer>
+      <p class="links">
+        <strong style="color:var(--text)">vitamin</strong>
+        <span>·</span>
+        <a href="https://github.com/mehejun876-del">GitHub @mehejun876-del</a>
+        <span>·</span>
+        <a href="https://x.com/wishngs11890037">X @wishngs11890037</a>
+      </p>
+      <p>Showcase only. Not a playable build. FlowerStory source and handoff documents stay private; excerpts on this page are short and scrubbed of machine paths and accounts.</p>
+    </footer>
+  </div>
+</body>
+</html>
